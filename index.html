@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proyecto 4 — Carga Eléctrica en Lámina Conductora</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #eeecea;
+    --text: #1a1a19;
+    --text2: #5a5a57;
+    --text3: #9a9a96;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --blue: #185FA5;
+    --blue-bg: #e6f1fb;
+    --blue-text: #0c447c;
+    --red: #E24B4A;
+    --mono: 'Courier New', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2c;
+      --text: #f0ede8;
+      --text2: #a8a8a2;
+      --text3: #6a6a64;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --blue: #5ba3e8;
+      --blue-bg: #0c2a45;
+      --blue-text: #b5d4f4;
+      --red: #f07070;
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg3);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  .card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .header-card { border-top: 3px solid var(--blue); }
+  .uni { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  h1 { font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .subtitle { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 3px 10px;
+    border-radius: 6px; background: var(--blue-bg); color: var(--blue-text);
+    margin-top: 8px; font-weight: 500;
+  }
+
+  /* Métricas */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .metric { background: var(--bg2); border-radius: 10px; padding: 14px 16px; }
+  .metric-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+  .metric-value { font-size: 22px; font-weight: 600; font-family: var(--mono); color: var(--text); }
+  .metric-unit { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  /* Controles */
+  .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  @media (max-width: 500px) { .controls-grid { grid-template-columns: 1fr; } }
+  .ctrl-group label {
+    font-size: 13px; color: var(--text2); display: flex; justify-content: space-between; margin-bottom: 8px;
+  }
+  .ctrl-group label span { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  input[type=range] {
+    width: 100%; accent-color: var(--blue); cursor: pointer;
+    height: 4px; border-radius: 2px;
+  }
+  .ctrl-hint { font-size: 11px; color: var(--text3); margin-top: 5px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tab {
+    font-size: 13px; padding: 7px 16px;
+    border: 0.5px solid var(--border2); border-radius: 8px;
+    background: transparent; color: var(--text2); cursor: pointer;
+    transition: all 0.15s ease; font-family: inherit;
+  }
+  .tab:hover { background: var(--bg2); }
+  .tab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  /* Canvas */
+  .canvas-wrap { position: relative; width: 100%; }
+
+  /* Fórmula */
+  .formula-box {
+    padding: 14px 16px; background: var(--bg2); border-radius: 10px;
+    border-left: 3px solid var(--blue); font-family: var(--mono); font-size: 13px;
+    color: var(--text); line-height: 1.8; margin-bottom: 1rem; overflow-x: auto;
+  }
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .results-grid { grid-template-columns: 1fr; } }
+  .result-panel { background: var(--bg2); border-radius: 10px; padding: 1rem; }
+  .result-panel-title { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { color: var(--text2); }
+  .result-val { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .result-val.accent { color: var(--blue); }
+
+  section.tab-section { display: none; }
+  section.tab-section.active { display: block; }
+  .tab-note {
+    font-size: 12px; color: var(--text3); line-height: 1.6;
+    margin-top: 0.75rem; padding: 10px 14px;
+    background: var(--bg2); border-radius: 8px;
+    border-left: 3px solid var(--border2);
+  }
+  .tab-note strong { color: var(--text2); }
+
+  footer { text-align: center; font-size: 12px; color: var(--text3); padding: 1.5rem 0 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Encabezado -->
+  <div class="card header-card">
+    <div class="uni">Universidad Simón Bolívar — Sede Cúcuta · Cálculo de Varias Variables</div>
+    <h1>Distribución de Carga Eléctrica en una Lámina Conductora</h1>
+    <p class="subtitle">σ(x,y) = k · x · e<sup>−α(x²+y²)</sup> &nbsp;sobre la región D = [0,2] × [0,2] m²</p>
+    <span class="badge">Ingeniería de Sistemas · Proyecto 4</span>
+  </div>
+
+  <!-- Controles -->
+  <div class="card">
+    <div class="controls-grid">
+      <div class="ctrl-group">
+        <label>Amplitud k <span id="k-val">3.0</span></label>
+        <input type="range" min="0.5" max="6" step="0.1" value="3" id="k-slider">
+        <div class="ctrl-hint">Constante de amplitud de carga [C/m²]</div>
+      </div>
+      <div class="ctrl-group">
+        <label>Decaimiento α <span id="a-val">0.50</span></label>
+        <input type="range" min="0.1" max="2" step="0.05" value="0.5" id="a-slider">
+        <div class="ctrl-hint">Factor de decaimiento exponencial [1/m²]</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Métricas -->
+  <div class="card">
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Q analítica</div><div class="metric-value" id="m-qa">—</div><div class="metric-unit">Coulombs</div></div>
+      <div class="metric"><div class="metric-label">Integral Iₓ</div><div class="metric-value" id="m-ix">—</div><div class="metric-unit">metros</div></div>
+      <div class="metric"><div class="metric-label">Integral I<sub>y</sub></div><div class="metric-value" id="m-iy">—</div><div class="metric-unit">metros</div></div>
+      <div class="metric"><div class="metric-label">σ máximo</div><div class="metric-value" id="m-sm">—</div><div class="metric-unit">C/m²</div></div>
+    </div>
+  </div>
+
+  <!-- Visualizaciones -->
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('heatmap',this)">Mapa de calor</button>
+      <button class="tab" onclick="switchTab('surface',this)">Curvas de nivel</button>
+      <button class="tab" onclick="switchTab('acum',this)">Carga acumulada</button>
+      <button class="tab" onclick="switchTab('analytic',this)">Resolución analítica</button>
+      <button class="tab" onclick="switchTab('efield',this)">Campo eléctrico</button>
+    </div>
+
+    <section id="tab-heatmap" class="tab-section active">
+      <div class="canvas-wrap" style="height:360px;">
+        <canvas id="heat-canvas" role="img" aria-label="Mapa de calor de la densidad de carga sigma(x,y)"></canvas>
+      </div>
+      <p class="tab-note"><strong>k</strong> escala la magnitud de σ uniformemente — el patrón de colores no cambia porque la distribución espacial es independiente de k; solo varía el valor absoluto del máximo (etiqueta cyan). <strong>α</strong> sí modifica la forma: valores altos concentran la carga cerca del origen.</p>
+    </section>
+
+    <section id="tab-surface" class="tab-section">
+      <div class="canvas-wrap" style="height:380px;">
+        <canvas id="surf-canvas" role="img" aria-label="Curvas de nivel de sigma(x,y)"></canvas>
+      </div>
+      <p class="tab-note">Las curvas de nivel muestran la <strong>forma geométrica</strong> de σ(x,y), que depende solo de α. Cambiar k reescala todos los niveles por igual, por lo que las curvas no se desplazan; lo que cambia son los valores de σ que cada curva representa.</p>
+    </section>
+
+    <section id="tab-acum" class="tab-section">
+      <div class="canvas-wrap" style="height:320px;">
+        <canvas id="acum-canvas" role="img" aria-label="Carga acumulada Q(x) en función de x"></canvas>
+      </div>
+      <p class="tab-note">La curva muestra cómo crece Q(x) = k·∫₀ˣ [∫₀² e^(−αy²) dy] · t·e^(−αt²) dt a medida que se integra desde x=0 hasta x=2. La curva se aplana al acercarse a x=2 porque el decaimiento exponencial hace que las franjas lejanas al origen aporten muy poca carga. La línea punteada roja es el valor analítico final Q. <strong>Ambos parámetros k y α</strong> afectan esta gráfica: k escala verticalmente todos los valores, y α modifica la forma de la curva y el punto de máxima pendiente.</p>
+    </section>
+
+    <section id="tab-analytic" class="tab-section">
+      <div class="formula-box">
+        Q = ∫₀² ∫₀² k·x·e<sup>−α(x²+y²)</sup> dx dy<br>
+        &nbsp;&nbsp;= k · [∫₀² x·e<sup>−αx²</sup> dx] · [∫₀² e<sup>−αy²</sup> dy]<br><br>
+        Iₓ = 1/(2α) · (1 − e<sup>−4α</sup>)<br>
+        I<sub>y</sub> = √(π / 4α) · erf(2√α)<br>
+        Q &nbsp;= k · Iₓ · I<sub>y</sub>
+      </div>
+      <div class="results-grid">
+        <div class="result-panel">
+          <div class="result-panel-title">Parámetros del modelo</div>
+          <div class="result-row"><span class="result-label">k</span><span class="result-val" id="r-k">—</span></div>
+          <div class="result-row"><span class="result-label">α</span><span class="result-val" id="r-a">—</span></div>
+          <div class="result-row"><span class="result-label">x ∈</span><span class="result-val">[0, 2] m</span></div>
+          <div class="result-row"><span class="result-label">y ∈</span><span class="result-val">[0, 2] m</span></div>
+        </div>
+        <div class="result-panel">
+          <div class="result-panel-title">Resultados</div>
+          <div class="result-row"><span class="result-label">Iₓ</span><span class="result-val accent" id="r-ix">—</span></div>
+          <div class="result-row"><span class="result-label">I<sub>y</sub></span><span class="result-val accent" id="r-iy">—</span></div>
+          <div class="result-row"><span class="result-label">Q = k·Iₓ·I<sub>y</sub></span><span class="result-val accent" id="r-qa">—</span></div>
+        </div>
+      </div>
+      <p class="tab-note">La integral doble se resuelve aprovechando que σ(x,y) es <strong>separable</strong>: f(x)·g(y). Esto permite dividirla en el producto Iₓ · I_y. Iₓ se resuelve por sustitución u = αx². I_y no tiene primitiva elemental y se expresa mediante la <strong>función error de Gauss erf(z)</strong>, estándar en física y matemáticas. Los valores se actualizan en tiempo real con cada cambio de k y α.</p>
+    </section>
+
+    <section id="tab-efield" class="tab-section">
+      <div class="canvas-wrap" style="height:380px;">
+        <canvas id="efield-canvas" role="img" aria-label="Campo eléctrico vectorial de sigma(x,y)"></canvas>
+      </div>
+      <p class="tab-note">El campo eléctrico superficial <strong>E = −∇σ</strong> apunta desde zonas de alta densidad hacia zonas de baja densidad. Las <strong>flechas más largas y cálidas</strong> indican donde el gradiente es más intenso — esas son las zonas de mayor riesgo eléctrico en una PCB real. El fondo muestra |∇σ| (intensidad del gradiente). <strong>k</strong> afecta la longitud de las flechas (campo más intenso); <strong>α</strong> modifica la posición y forma de la zona crítica.</p>
+    </section>
+  </div>
+
+  <footer>Proyecto 4 — Cálculo de Varias Variables · Universidad Simón Bolívar Cúcuta</footer>
+</div>
+
+<script>
+let k = 3, alpha = 0.5;
+let surfChart = null, acumChart = null;
+const N = 45;
+
+function erf(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const p = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const e = 1 - p * Math.exp(-x * x);
+  return x < 0 ? -e : e;
+}
+
+function sigma(x, y) { return k * x * Math.exp(-alpha * (x * x + y * y)); }
+
+function calcAnalytic() {
+  const Ix = (1 / (2 * alpha)) * (1 - Math.exp(-alpha * 4));
+  const Iy = Math.sqrt(Math.PI / (4 * alpha)) * erf(2 * Math.sqrt(alpha));
+  return { Ix, Iy, Q: k * Ix * Iy };
+}
+
+function sigmaMax() {
+  let mx = 0;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const v = sigma(j / N * 2, i / N * 2);
+    if (v > mx) mx = v;
+  }
+  return mx;
+}
+
+function heatColor(v, maxV) {
+  const t = Math.pow(Math.max(0, v / maxV), 0.55);
+  return `rgb(${Math.round(t * 235 + 20)},${Math.round(t * 90)},${Math.round((1 - t) * 75)})`;
+}
+
+function renderEfield() {
+  const canvas = document.getElementById('efield-canvas');
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth || wrap.getBoundingClientRect().width || 320;
+  canvas.height = 380;
+  const c = canvas.getContext('2d');
+
+  const offX = 45, offY = 12;
+  const W = canvas.width - 70, H = canvas.height - 55;
+  const GRID = 18; // vector grid resolution
+  const h = 1e-4; // finite difference step
+
+  // --- background: magnitude of gradient ---
+  const bgN = 60;
+  let maxMag = 0;
+  const mags = [];
+  for (let i = 0; i <= bgN; i++) {
+    mags[i] = [];
+    for (let j = 0; j <= bgN; j++) {
+      const x = j / bgN * 2, y = i / bgN * 2;
+      const dsx = (sigma(x + h, y) - sigma(x - h, y)) / (2 * h);
+      const dsy = (sigma(x, y + h) - sigma(x, y - h)) / (2 * h);
+      const mag = Math.sqrt(dsx * dsx + dsy * dsy);
+      mags[i][j] = mag;
+      if (mag > maxMag) maxMag = mag;
+    }
+  }
+  // refMaxMag: máximo con k=1 para que k afecte el color del fondo
+  const refMaxMag = maxMag / k;
+  const cellW = W / bgN, cellH = H / bgN;
+  for (let i = 0; i <= bgN; i++) {
+    for (let j = 0; j <= bgN; j++) {
+      const t = Math.pow(Math.min(mags[i][j] / refMaxMag, 1), 0.5);
+      const r = Math.round(t * 10 + (1-t) * 15);
+      const g = Math.round(t * 60 + (1-t) * 20);
+      const b = Math.round(t * 160 + (1-t) * 35);
+      c.fillStyle = `rgb(${r},${g},${b})`;
+      c.fillRect(offX + j * cellW, offY + (bgN - i - 1) * cellH,
+                 Math.ceil(cellW) + 1, Math.ceil(cellH) + 1);
+    }
+  }
+
+  // --- arrows: E = -grad(sigma) ---
+  const step = 2 / GRID;
+  let maxArrow = 0;
+  const arrows = [];
+  for (let i = 0; i <= GRID; i++) {
+    for (let j = 0; j <= GRID; j++) {
+      const x = j * step, y = i * step;
+      const dsx = (sigma(x + h, y) - sigma(x - h, y)) / (2 * h);
+      const dsy = (sigma(x, y + h) - sigma(x, y - h)) / (2 * h);
+      const ex = -dsx, ey = -dsy;
+      const mag = Math.sqrt(ex * ex + ey * ey);
+      arrows.push({ x, y, ex, ey, mag });
+      if (mag > maxArrow) maxArrow = mag;
+    }
+  }
+  // refMag es el máximo teórico con k=1, así k escala las flechas realmente
+  const refMag = maxArrow / k;
+  const arrowScale = (W / GRID) * 0.42;
+  arrows.forEach(({ x, y, ex, ey, mag }) => {
+    if (mag < 1e-8) return;
+    const nx = ex / mag, ny = ey / mag;
+    const len = Math.min((mag / refMag) * arrowScale, arrowScale * 1.5);
+    const px = offX + x / 2 * W;
+    const py = offY + (1 - y / 2) * H;
+    const ex2 = px + nx * len;
+    const ey2 = py - ny * len; // canvas y is flipped
+
+    const t = mag / maxArrow;
+    const ar = Math.round(255 * t + 80 * (1-t));
+    const ag = Math.round(220 * (1-t) + 80 * t);
+    const ab = Math.round(60 * (1-t));
+    c.strokeStyle = `rgb(${ar},${ag},${ab})`;
+    c.fillStyle   = `rgb(${ar},${ag},${ab})`;
+    c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(px, py); c.lineTo(ex2, ey2); c.stroke();
+
+    // arrowhead
+    const angle = Math.atan2(ey2 - py, ex2 - px);
+    const hs = Math.max(3, len * 0.28);
+    c.beginPath();
+    c.moveTo(ex2, ey2);
+    c.lineTo(ex2 - hs * Math.cos(angle - 0.4), ey2 - hs * Math.sin(angle - 0.4));
+    c.lineTo(ex2 - hs * Math.cos(angle + 0.4), ey2 - hs * Math.sin(angle + 0.4));
+    c.closePath(); c.fill();
+  });
+
+  // --- axes labels ---
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const textColor = isDark ? '#b0b0aa' : '#aaaaaa';
+  c.fillStyle = textColor; c.font = '11px monospace';
+  for (let t = 0; t <= 4; t++) {
+    c.fillText((t * 0.5).toFixed(1), offX + t / 4 * W - 8, offY + H + 16);
+    c.fillText((2 - t * 0.5).toFixed(1), 4, offY + t / 4 * H + 4);
+  }
+  c.fillStyle = textColor; c.font = '12px sans-serif';
+  c.fillText('x [m]', offX + W / 2 - 15, offY + H + 32);
+  c.save(); c.translate(14, offY + H / 2 + 15); c.rotate(-Math.PI / 2);
+  c.fillText('y [m]', 0, 0); c.restore();
+
+  // --- legend ---
+  const lx = offX + W - 130, ly = offY + 8;
+  c.fillStyle = 'rgba(0,0,0,0.45)';
+  c.beginPath(); c.roundRect(lx - 6, ly - 4, 138, 36, 5); c.fill();
+  c.strokeStyle = '#ffdc44'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(lx, ly + 8); c.lineTo(lx + 24, ly + 8); c.stroke();
+  const hax = lx + 24, hay = ly + 8, has = 6;
+  c.fillStyle = '#ffdc44';
+  c.beginPath(); c.moveTo(hax,hay); c.lineTo(hax-has*Math.cos(-0.4),hay-has*Math.sin(-0.4));
+  c.lineTo(hax-has*Math.cos(0.4),hay-has*Math.sin(0.4)); c.closePath(); c.fill();
+  c.fillStyle = '#eeeeee'; c.font = '11px sans-serif';
+  c.fillText('E = −∇σ  (campo)', lx + 30, ly + 12);
+  c.fillStyle = '#5090cc'; c.font = '11px sans-serif';
+  c.fillText('fondo: |∇σ| intensidad', lx, ly + 28);
+}
+
+function renderHeat() {
+  const canvas = document.getElementById('heat-canvas');
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth || wrap.getBoundingClientRect().width || 320;
+  canvas.height = 360;
+  const c = canvas.getContext('2d');
+  const W = canvas.width - 70, H = canvas.height - 55;
+  const offX = 45, offY = 12;
+  const maxV = sigmaMax();
+  const refV = maxV / k; // referencia fija sin k, para que k afecte los colores
+  const cellW = W / N, cellH = H / N;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const v = sigma(j / N * 2, i / N * 2);
+    c.fillStyle = heatColor(v, refV);
+    c.fillRect(offX + j * cellW, offY + (N - i - 1) * cellH, Math.ceil(cellW) + 1, Math.ceil(cellH) + 1);
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 0.5;
+  for (let t = 0; t <= 4; t++) {
+    const x = offX + t / 4 * W; c.beginPath(); c.moveTo(x, offY); c.lineTo(x, offY + H); c.stroke();
+    const y = offY + t / 4 * H; c.beginPath(); c.moveTo(offX, y); c.lineTo(offX + W, y); c.stroke();
+  }
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const textColor = isDark ? '#b0b0aa' : '#666660';
+  c.fillStyle = textColor; c.font = '11px monospace';
+  for (let t = 0; t <= 4; t++) {
+    c.fillText((t * 0.5).toFixed(1), offX + t / 4 * W - 8, offY + H + 16);
+    c.fillText((2 - t * 0.5).toFixed(1), 4, offY + t / 4 * H + 4);
+  }
+  c.fillStyle = textColor; c.font = '12px sans-serif';
+  c.fillText('x [m]', offX + W / 2 - 15, offY + H + 32);
+  c.save(); c.translate(14, offY + H / 2 + 15); c.rotate(-Math.PI / 2);
+  c.fillText('y [m]', 0, 0); c.restore();
+  const mx_x = 1 / Math.sqrt(2 * alpha);
+  const px = offX + mx_x / 2 * W, py = offY + H;
+  c.fillStyle = '#00e5ff'; c.beginPath(); c.arc(px, py, 5, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#00e5ff'; c.font = '11px sans-serif';
+  c.fillText(`máx σ ≈ ${maxV.toFixed(3)}`, px + 8, py - 4);
+  const grad = c.createLinearGradient(offX + W + 10, offY + H, offX + W + 10, offY);
+  grad.addColorStop(0, 'rgb(20,0,15)'); grad.addColorStop(0.5, 'rgb(175,55,0)'); grad.addColorStop(1, 'rgb(255,220,70)');
+  c.fillStyle = grad; c.fillRect(offX + W + 10, offY, 14, H);
+  c.strokeStyle = textColor; c.lineWidth = 0.5; c.strokeRect(offX + W + 10, offY, 14, H);
+  c.fillStyle = textColor; c.font = '10px monospace';
+  c.fillText(maxV.toFixed(2), offX + W + 26, offY + 8);
+  c.fillText('0.00', offX + W + 26, offY + H);
+}
+
+function buildContourData() {
+  const levels = 9; const maxV = sigmaMax(); const datasets = [];
+  for (let l = 1; l <= levels; l++) {
+    const target = maxV * l / levels;
+    const pts = [];
+    for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) {
+      const x = i / 60 * 2, y = j / 60 * 2;
+      if (Math.abs(sigma(x, y) - target) < maxV * 0.035) pts.push({ x, y });
+    }
+    const hue = Math.round(240 - l * (180 / levels));
+    datasets.push({
+      label: `σ=${target.toFixed(2)}`, data: pts, showLine: false, pointRadius: 2,
+      backgroundColor: `hsl(${hue},70%,52%)`, borderColor: `hsl(${hue},70%,52%)`
+    });
+  }
+  return datasets;
+}
+
+function renderSurface() {
+  const ctx = document.getElementById('surf-canvas').getContext('2d');
+  if (surfChart) surfChart.destroy();
+  surfChart = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets: buildContourData() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: d => `(${d.raw.x.toFixed(2)}, ${d.raw.y.toFixed(2)})` } }
+      },
+      scales: {
+        x: { title: { display: true, text: 'x [m]' }, min: 0, max: 2, ticks: { stepSize: 0.5 } },
+        y: { title: { display: true, text: 'y [m]' }, min: 0, max: 2, ticks: { stepSize: 0.5 } }
+      }
+    }
+  });
+}
+
+function buildAccumData() {
+  const pts = 25; const result = [];
+  for (let i = 0; i <= pts; i++) {
+    const xi = i / pts * 2;
+    let q = 0;
+    const nx = 40, ny = 40;
+    for (let ii = 0; ii < nx; ii++) for (let jj = 0; jj < ny; jj++) {
+      const x0 = ii / nx * xi, x1 = (ii + 1) / nx * xi;
+      const y0 = jj / ny * 2, y1 = (jj + 1) / ny * 2;
+      q += sigma((x0 + x1) / 2, (y0 + y1) / 2) * (x1 - x0) * (y1 - y0);
+    }
+    result.push({ x: +xi.toFixed(3), y: +q.toFixed(6) });
+  }
+  return result;
+}
+
+function renderAccum() {
+  const ctx = document.getElementById('acum-canvas').getContext('2d');
+  if (acumChart) acumChart.destroy();
+  const pts = buildAccumData();
+  const { Q } = calcAnalytic();
+  acumChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'Q acumulada', data: pts, borderColor: '#185FA5',
+          backgroundColor: 'rgba(24,95,165,0.10)', fill: true, tension: 0.35, pointRadius: 3
+        },
+        {
+          label: `Q total = ${Q.toFixed(6)} C`, data: [{ x: 0, y: Q }, { x: 2, y: Q }],
+          borderColor: '#E24B4A', borderDash: [7, 3], pointRadius: 0, fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'top', labels: { usePointStyle: true, font: { size: 12 } } } },
+      scales: {
+        x: { type: 'linear', title: { display: true, text: 'x [m]' }, min: 0, max: 2 },
+        y: { title: { display: true, text: 'Q acumulada [C]' }, min: 0 }
+      }
+    }
+  });
+}
+
+function updateMetrics() {
+  const { Ix, Iy, Q } = calcAnalytic();
+  document.getElementById('m-qa').textContent = Q.toFixed(6);
+  document.getElementById('m-ix').textContent = Ix.toFixed(6);
+  document.getElementById('m-iy').textContent = Iy.toFixed(6);
+  document.getElementById('m-sm').textContent = sigmaMax().toFixed(4);
+  document.getElementById('r-k').textContent = k.toFixed(1);
+  document.getElementById('r-a').textContent = alpha.toFixed(2);
+  document.getElementById('r-ix').textContent = Ix.toFixed(8);
+  document.getElementById('r-iy').textContent = Iy.toFixed(8);
+  document.getElementById('r-qa').textContent = Q.toFixed(8) + ' C';
+}
+
+function redrawActive() {
+  updateMetrics();
+  const active = document.querySelector('.tab-section.active');
+  if (!active) return;
+  const id = active.id;
+  if (id === 'tab-heatmap') renderHeat();
+  else if (id === 'tab-surface') renderSurface();
+  else if (id === 'tab-acum') renderAccum();
+  else if (id === 'tab-efield') renderEfield();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  setTimeout(() => {
+    if (name === 'heatmap') renderHeat();
+    else if (name === 'surface') renderSurface();
+    else if (name === 'acum') renderAccum();
+    else if (name === 'efield') renderEfield();
+  }, 20);
+}
+
+// Polyfill roundRect for older browsers
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r);
+    this.lineTo(x + w, y + h - r);
+    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    this.lineTo(x + r, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r);
+    this.lineTo(x, y + r);
+    this.quadraticCurveTo(x, y, x + r, y);
+    this.closePath();
+  };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  function onSliderChange() {
+    k     = parseFloat(document.getElementById('k-slider').value);
+    alpha = parseFloat(document.getElementById('a-slider').value);
+    document.getElementById('k-val').textContent = k.toFixed(1);
+    document.getElementById('a-val').textContent = alpha.toFixed(2);
+    redrawActive();
+  }
+
+  // input + change + touchend cubren todos los navegadores móviles
+  ['input', 'change', 'touchend'].forEach(ev => {
+    document.getElementById('k-slider').addEventListener(ev, onSliderChange, { passive: true });
+    document.getElementById('a-slider').addEventListener(ev, onSliderChange, { passive: true });
+  });
+
+  window.addEventListener('resize', redrawActive);
+
+  // ResizeObserver con debounce para evitar loop infinito
+  if (window.ResizeObserver) {
+    let roTimer = null;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(roTimer);
+      roTimer = setTimeout(redrawActive, 150);
+    });
+    document.querySelectorAll('.canvas-wrap').forEach(el => ro.observe(el));
+  }
+
+  updateMetrics();
+  setTimeout(renderHeat, 80);
+});
+</script>
+</body>
+</html>
